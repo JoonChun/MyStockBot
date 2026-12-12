@@ -1,0 +1,35 @@
+name: Keepalive
+
+# GitHub 은 공개 저장소에 60일 동안 커밋이 없으면 예약(schedule) 워크플로를 자동으로 끈다
+# (disabled_inactivity). 실제로 2026-10-27 이후 수집 크론이 이 정책으로 멈춰
+# 6주치 일일 기록이 빠졌다.
+#
+# 매달 API 로 예약 워크플로를 다시 켜 둔다. 커밋을 만들지 않으므로 이력이 지저분해지지 않는다.
+# 이 워크플로도 같은 정책을 받으므로 자기 자신도 함께 켠다.
+# `gh workflow enable` 은 꺼진 워크플로만 찾아 이미 켜진 것에는 실패하므로 REST API 를 직접 쓴다
+# (이미 켜져 있어도 204).
+
+on:
+  schedule:
+    - cron: '0 0 1 * *'  # 매월 1일 09:00 KST
+  workflow_dispatch:
+
+permissions:
+  actions: write  # 워크플로 enable API
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 예약 워크플로 다시 켜기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for wf in mystockbot.yml keepalive.yml; do
+            gh api -X PUT "repos/$GH_REPO/actions/workflows/$wf/enable"
+            state=$(gh api "repos/$GH_REPO/actions/workflows/$wf" --jq .state)
+            echo "$wf: $state"
+            [ "$state" = "active" ] || { echo "::error::$wf 가 active 가 아니다 ($state)"; exit 1; }
+          done
