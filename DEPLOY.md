@@ -500,7 +500,7 @@ CI 에는 없으므로 이 체크리스트가 유일한 실행 지점이다.)
 ### 7-4. 연간 체크리스트 (조용히 썩는 것들)
 | 주기 | 항목 | 방법 |
 |------|------|------|
-| **매년 (발급일 기준)** | KIS 앱키 만료(1년) 재발급 | KIS 개발자센터 재발급 → `.env` 의 `KIS_APP_KEY`/`KIS_APP_SECRET` 교체 + GitHub Secrets 갱신 → 컨테이너 재시작. 만료일을 캘린더에 기록해 둘 것 |
+| **매년 (발급일 기준)** | KIS 앱키 만료(1년) 재발급 | KIS 개발자센터 재발급 → `.env` 의 `KIS_APP_KEY`/`KIS_APP_SECRET` 교체 + `bash scripts/set_gcp_secrets.sh KIS_APP_KEY KIS_APP_SECRET`(크론용 Secret Manager) → 컨테이너 재시작. 만료일을 캘린더에 기록해 둘 것 |
 | **매년 12월** | 휴장일 하드코딩 표 갱신 | `src/market_calendar.py` 의 `TABLE_MAX_YEAR`·다음 해 휴장일 추가 (KRX 휴장일 공시 참조). 서버 런타임은 KIS 캐시가 우선이라 안전하지만 GitHub Actions 크론은 이 표만 본다 |
 | **분기 1회** | 백업 오프사이트 복사 | 7-1 참고 |
 | **분기 1회** | 의존성 lock 재생성 | `pip install -r requirements.txt && pip freeze > requirements.lock.txt` 후 테스트 통과 확인 |

@@ -10,11 +10,39 @@ on:
         type: boolean
         default: true
 
+# 비밀값은 GitHub Secrets 에 두지 않는다.
+# Workload Identity Federation 으로 구글에 로그인해(이 저장소 ID 에서 실행된 워크플로만 허용)
+# 단기 자격증명을 받고, 그 자격증명으로 Secret Manager 에서 값을 읽는다.
+# 오래 사는 서비스계정 JSON 키가 필요 없다. 값 교체: scripts/set_gcp_secrets.sh
+permissions:
+  contents: read
+  id-token: write  # GitHub OIDC 토큰 발급 — WIF 로그인에 필요
+
+env:
+  GCP_PROJECT: mystockbot-497909
+
 jobs:
   collect-stock-prices:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093  # v3.0.0
+        with:
+          workload_identity_provider: projects/321524547860/locations/global/workloadIdentityPools/github/providers/mystockbot-repo
+          service_account: mystockbot@mystockbot-497909.iam.gserviceaccount.com
+
+      - id: secrets
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262  # v3.0.0
+        with:
+          secrets: |-
+            KIS_APP_KEY:${{ env.GCP_PROJECT }}/KIS_APP_KEY
+            KIS_APP_SECRET:${{ env.GCP_PROJECT }}/KIS_APP_SECRET
+            GMAIL_APP_PASSWORD:${{ env.GCP_PROJECT }}/GMAIL_APP_PASSWORD
+            SENDER_EMAIL:${{ env.GCP_PROJECT }}/SENDER_EMAIL
+            NOTIFY_EMAIL:${{ env.GCP_PROJECT }}/NOTIFY_EMAIL
+            SPREADSHEET_ID:${{ env.GCP_PROJECT }}/SPREADSHEET_ID
 
       - uses: actions/setup-python@v5
         with:
@@ -29,10 +57,10 @@ jobs:
       - run: python src/main.py
         env:
           FORCE_RUN: ${{ inputs.force_run && '1' || '' }}
-          GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
-          SPREADSHEET_ID: ${{ secrets.SPREADSHEET_ID }}
-          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
-          SENDER_EMAIL: ${{ secrets.SENDER_EMAIL }}
-          NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
-          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
-          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          # 구글 시트 인증: auth 단계가 GOOGLE_APPLICATION_CREDENTIALS 를 설정한다(src/sheets.py 의 ADC 경로).
+          SPREADSHEET_ID: ${{ steps.secrets.outputs.SPREADSHEET_ID }}
+          GMAIL_APP_PASSWORD: ${{ steps.secrets.outputs.GMAIL_APP_PASSWORD }}
+          SENDER_EMAIL: ${{ steps.secrets.outputs.SENDER_EMAIL }}
+          NOTIFY_EMAIL: ${{ steps.secrets.outputs.NOTIFY_EMAIL }}
+          KIS_APP_KEY: ${{ steps.secrets.outputs.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ steps.secrets.outputs.KIS_APP_SECRET }}

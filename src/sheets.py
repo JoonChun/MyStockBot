@@ -5,6 +5,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+import google.auth
 import gspread
 from google.oauth2.service_account import Credentials
 
@@ -22,9 +23,24 @@ _SCOPES = [
     "https://www.googleapis.com/auth/drive",
 ]
 
-# 자격증명은 GOOGLE_CREDENTIALS_JSON 환경변수 하나로만 받는다.
+# 구글 기본 인증(ADC) 경로의 스코프. 레거시 feeds 스코프 대신 현재 API 스코프를 쓴다.
+_ADC_SCOPES = [
+    "https://www.googleapis.com/auth/spreadsheets",
+    "https://www.googleapis.com/auth/drive",
+]
+_ADC_ENV_KEY = "GOOGLE_APPLICATION_CREDENTIALS"
+
+# 자격증명 경로는 두 가지다.
 #
-# 예전에는 저장소 루트의 서비스계정 키 파일(mystockbot-*.json)을 폴백으로 읽었는데,
+# 1) GOOGLE_CREDENTIALS_JSON — 서비스계정 JSON 전체(웹앱·로컬 .env).
+# 2) GOOGLE_APPLICATION_CREDENTIALS — 구글 기본 인증(ADC) 설정 파일 경로.
+#    GitHub Actions 크론은 Workload Identity Federation 으로 로그인하고,
+#    google-github-actions/auth 가 이 변수에 **단기** 자격증명 설정 파일을 써 준다.
+#    오래 사는 개인키가 GitHub 에 없어도 된다.
+#
+# 둘 다 있으면 명시적으로 넣은 1) 을 쓴다(기존 동작 보존).
+#
+# 키 파일 폴백은 두지 않는다. 예전에는 저장소 루트의 서비스계정 키 파일(mystockbot-*.json)을 폴백으로 읽었는데,
 # 그 파일이 평문 개인키인 채로 작업 디렉토리에 남아 있어야 한다는 뜻이었다(백업·스냅샷·
 # 실수 커밋으로 새어나가는 경로). 환경변수 한 곳으로 좁히면 유출 표면이 그만큼 준다.
 
@@ -37,21 +53,31 @@ _DASHBOARD_NAME_COL = 2  # B열
 _DASHBOARD_STATUS_COL = 3  # C열
 
 
+def _adc_file() -> str:
+    """ADC 설정 파일 경로 — 변수가 있고 **파일이 실제로 있을 때만** 반환."""
+    path = (os.environ.get(_ADC_ENV_KEY) or "").strip()
+    return path if path and os.path.isfile(path) else ""
+
+
 def credentials_available() -> bool:
-    """Google 자격증명(GOOGLE_CREDENTIALS_JSON)이 준비돼 있는지. 호출 없이 판단."""
-    return bool((os.environ.get(CREDENTIALS_ENV_KEY) or "").strip())
+    """Google 자격증명(서비스계정 JSON 또는 ADC 파일)이 준비돼 있는지. 호출 없이 판단."""
+    return bool((os.environ.get(CREDENTIALS_ENV_KEY) or "").strip()) or bool(_adc_file())
 
 
 def _get_client() -> gspread.Client:
     raw = (os.environ.get(CREDENTIALS_ENV_KEY) or "").strip()
-    if not raw:
-        raise RuntimeError(
-            f"{CREDENTIALS_ENV_KEY} 환경변수가 없습니다 — 서비스계정 JSON 전체를 "
-            "한 줄 문자열로 넣으세요(.env 또는 GitHub Secrets)."
-        )
-    info = json.loads(raw)
-    creds = Credentials.from_service_account_info(info, scopes=_SCOPES)
-    return gspread.authorize(creds)
+    if raw:
+        info = json.loads(raw)
+        creds = Credentials.from_service_account_info(info, scopes=_SCOPES)
+        return gspread.authorize(creds)
+    if _adc_file():
+        creds, _project = google.auth.default(scopes=_ADC_SCOPES)
+        return gspread.authorize(creds)
+    raise RuntimeError(
+        f"{CREDENTIALS_ENV_KEY} 환경변수가 없습니다 — 서비스계정 JSON 전체를 "
+        "한 줄 문자열로 넣거나(.env), GitHub Actions 에서는 Workload Identity "
+        f"Federation 으로 로그인해 {_ADC_ENV_KEY} 를 설정하세요."
+    )
 
 
 def _dashboard_ws(spreadsheet_id: str):

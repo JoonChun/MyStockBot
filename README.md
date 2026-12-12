@@ -112,7 +112,7 @@ MyStockBot/
 
 ## 환경변수
 
-`.env`(로컬·서버) 또는 GitHub Secrets(크론)에 설정합니다.
+`.env`(로컬·서버)에 설정합니다. GitHub Actions 크론은 GitHub Secrets 를 쓰지 않습니다 — Workload Identity Federation 으로 구글에 로그인해 **Google Secret Manager**(`mystockbot-497909`)에서 값을 읽습니다. 크론용 값 등록·교체는 `bash scripts/set_gcp_secrets.sh`.
 
 | 변수 | 필요 경로 | 설명 |
 |------|-----------|------|
@@ -129,7 +129,7 @@ MyStockBot/
 | `INDICES_ERROR_RETRY_SECONDS` | 웹앱 | 지수 조회 **실패** 후 재시도 간격. 기본 `10`. 성공 TTL 보다 길게 줘도 성공 TTL 로 조여진다 |
 | `INDICES_STALE_MAX_SECONDS` | 웹앱 | 조회 실패 시 직전 성공 값을 stale 로 내주는 최대 기간. 기본 `900`. 초과하면 값 대신 실패로 표시 |
 | `SPREADSHEET_ID` | 크론·동기화 | 대상 Google Sheets ID |
-| `GOOGLE_CREDENTIALS_JSON` | 크론·동기화 | 서비스 계정 JSON 전체 |
+| `GOOGLE_CREDENTIALS_JSON` | 동기화(웹앱) | 서비스 계정 JSON 전체. 크론은 이 키 대신 WIF 단기 자격증명(`GOOGLE_APPLICATION_CREDENTIALS`)을 쓴다 |
 | `SENDER_EMAIL` / `NOTIFY_EMAIL` / `GMAIL_APP_PASSWORD` | 크론·알림 | Gmail 리포트·판정 전환 알림 발송 (2FA 앱 비밀번호 필수) |
 | `DISCORD_WEBHOOK_URL` | 알림 | Discord Webhook URL. **이 URL 자체가 비밀** — [주의사항](#판정-전환-알림) |
 | `SLACK_WEBHOOK_URL` | 알림 | Slack Incoming Webhook URL. **이 URL 자체가 비밀** — [주의사항](#판정-전환-알림) |
