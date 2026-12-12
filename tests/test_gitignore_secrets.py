@@ -25,7 +25,8 @@ from pathlib import Path
 
 import pytest
 
-_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+# 모노레포(vibe_coding_practive)에서 분리된 뒤로 저장소 루트는 tests/ 의 바로 위다.
+_REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def _git(*args: str) -> subprocess.CompletedProcess:
@@ -59,19 +60,18 @@ def _ignored(path: str) -> bool:
     return _git("check-ignore", "-q", "--no-index", path).returncode == 0
 
 
-# 하위 프로젝트에 개별 .gitignore 가 없어도 막혀야 하는 것들.
-# devDogam 을 대표로 쓴다 — 실제로 .gitignore 가 없고 사고가 여기서 났다.
+# 루트와 하위 폴더(web/) 어디에 생겨도 막혀야 하는 것들.
+# (모노레포 시절에는 devDogam 등 다른 프로젝트 경로를 검사했다 — 분리 후 이 저장소 기준으로 바꿈.)
 @pytest.mark.parametrize("path", [
-    "devDogam/.env",
-    "devDogam/.env.local",
-    "devDogam/.env.production.local",
-    "devDogam/tsconfig.tsbuildinfo",
-    "devDogam/.vercel/project.json",
-    # 다른 프로젝트도 같은 보호를 받아야 한다(자기 .gitignore 유무와 무관하게).
-    "reviewPickAI/.env.local",
-    "focusBear/.env",
-    "newsBrew/backend/.env",
-    "pharmaTA/.vercel/project.json",
+    ".env",
+    ".env.local",
+    ".env.production.local",
+    "web/.env",
+    "web/.env.local",
+    "web/.env.production.local",
+    "web/tsconfig.tsbuildinfo",
+    "web/.vercel/project.json",
+    ".vercel/project.json",
 ])
 def test_secret_and_artifact_paths_are_ignored(path):
     assert _ignored(path), (
@@ -80,8 +80,7 @@ def test_secret_and_artifact_paths_are_ignored(path):
 
 
 @pytest.mark.parametrize("path", [
-    "MyStockBot/web/.env.example",
-    "newsBrew/backend/.env.example",
+    "web/.env.example",
 ])
 def test_env_templates_are_not_ignored(path):
     """템플릿은 추적되어야 한다 — 과잉 차단이면 새 개발자가 설정을 못 받는다."""
