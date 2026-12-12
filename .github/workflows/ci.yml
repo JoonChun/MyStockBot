@@ -9,6 +9,7 @@ jobs:
   backend:
     name: backend (ruff + pytest)
     runs-on: ubuntu-latest
+    timeout-minutes: 15  # 테스트가 멈춰도 6시간 기본 제한까지 붙잡히지 않게
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,6 +26,7 @@ jobs:
   web:
     name: web (tsc + vite build)
     runs-on: ubuntu-latest
+    timeout-minutes: 15  # 테스트가 멈춰도 6시간 기본 제한까지 붙잡히지 않게
     defaults:
       run:
         working-directory: web

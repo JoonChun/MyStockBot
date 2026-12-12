@@ -61,9 +61,20 @@ def call(app, path: str):
             "server": ("test", 80), "client": ("t", 1), "root_path": "",
         }
         messages = []
+        request_sent = False
 
         async def receive():
-            return {"type": "http.request", "body": b"", "more_body": False}
+            # 실제 서버처럼 요청 본문은 **한 번만** 주고, 그 뒤로는 연결이 끊길 때까지 대기한다.
+            # Starlette 1.10+ 의 FileResponse 는 응답을 보내는 동안 별도 태스크에서
+            # receive() 를 돌며 http.disconnect 를 기다린다. 매번 즉시 http.request 를
+            # 돌려주면 그 태스크가 양보 없이 돌아 이벤트 루프를 독점하고 테스트가 멈춘다
+            # (2026-12 CI 가 pytest 단계에서 무한 대기한 원인). 응답이 끝나면 그 태스크는
+            # 취소되므로 여기서 영원히 기다려도 된다.
+            nonlocal request_sent
+            if not request_sent:
+                request_sent = True
+                return {"type": "http.request", "body": b"", "more_body": False}
+            await asyncio.Event().wait()
 
         async def send(message):
             messages.append(message)
